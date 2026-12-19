@@ -1,7 +1,7 @@
 import { Suspense, useMemo, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useLoader } from '@react-three/fiber';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader';
-import { ScrollControls, Scroll, useScroll, useTexture } from '@react-three/drei';
+import { ScrollControls, Scroll, useScroll, useGLTF, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 
 // Hooks
@@ -62,11 +62,11 @@ function ScrollScenes({ assetMap, device }) {
   const intro = useRef();
   const works = useRef();
   const scroll = useScroll();
-  const started = useBookStore(state => state.isLoadedAndStarted);
   const setSceneReady = useBookStore((state) => state.setSceneReady);
   useLayoutEffect(() => {
-    setSceneReady(true);
-    return () => setSceneReady(false);
+    // Let Drei upload the textures before offering entry.
+    const frame = requestAnimationFrame(() => setSceneReady(true));
+    return () => { cancelAnimationFrame(frame); setSceneReady(false); };
   }, [device, setSceneReady]);
 
   const boardLayouts = LAMP_LAYOUTS[device] || LAMP_LAYOUTS.desktop;
@@ -84,7 +84,7 @@ function ScrollScenes({ assetMap, device }) {
       </group>
       {device !== 'mobile' && (
         <group ref={works} visible={false}>
-          {started && <MyWorksFinal key={device} device={device} />}
+          <MyWorksFinal key={device} device={device} assetMap={assetMap} />
         </group>
       )}
     </Scroll>
@@ -112,9 +112,10 @@ const SceneLoader = memo(({ device }) => {
   const setDeviceType = useBookStore((state) => state.setDeviceType);
   useEffect(() => { setDeviceType(device); }, [device, setDeviceType]);
 
-  const { texturePaths, svgPaths } = useMemo(() => collectAssetPaths(device), [device]);
+  const { texturePaths, svgPaths, modelPaths } = useMemo(() => collectAssetPaths(device), [device]);
 
   // Start SVG requests in parallel with textures instead of after the first suspension.
+  for (const path of modelPaths) useGLTF.preload(path);
   useLoader.preload(SVGLoader, svgPaths);
   const textures = useTexture(texturePaths);
   const svgs = useLoader(SVGLoader, svgPaths);

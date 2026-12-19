@@ -1,4 +1,4 @@
-import { BG_LAYOUTS, SVG_DRAW_BG_IMAGES, SVG_DRAW_GROUPS } from './utils/Configs';
+import { booksConfigMap, BG_LAYOUTS, SVG_DRAW_BG_IMAGES, SVG_DRAW_GROUPS } from './utils/Configs';
 
 export function collectAssetPaths(device) {
   const texturePaths = new Set();
@@ -24,7 +24,14 @@ export function collectAssetPaths(device) {
 
   if (device !== 'mobile') {
     texturePaths.add(`${BASE}images/light.png`);
-    // Notice we removed the dot (.) from the start of the models path too!
+    texturePaths.add(`${BASE}textures/wood/1k/godLAST1K.jpg`);
+    // Include everything visible through the glass covers. Later pages stream on selection.
+    for (const book of booksConfigMap[device]) {
+      texturePaths.add(book.coverMap);
+      texturePaths.add(book.spineMap);
+      texturePaths.add(book.firstPageMap);
+      texturePaths.add(book.pages[0].pageMap);
+    }
     modelPaths.add(`${BASE}models/shelfcombinednomat4.glb`);
   }
 
