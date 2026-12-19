@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img">
+  <title>Reddpixel signature mark</title>
+  <defs>
+    <radialGradient id="halo">
+      <stop stop-color="#d63e37" stop-opacity=".27"/>
+      <stop offset="1" stop-color="#d63e37" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="top" x2=".9" y2="1">
+      <stop stop-color="#ff796c" stop-opacity=".78"/>
+      <stop offset="1" stop-color="#9c1737" stop-opacity=".38"/>
+    </linearGradient>
+    <linearGradient id="left" x2=".85" y2="1">
+      <stop stop-color="#d63e37" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#550f14" stop-opacity=".72"/>
+    </linearGradient>
+    <linearGradient id="right" x2=".7" y2="1">
+      <stop stop-color="#cc403b" stop-opacity=".58"/>
+      <stop offset="1" stop-color="#590e1f" stop-opacity=".8"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <circle cx="80" cy="80" r="69" fill="url(#halo)"/>
+    <path d="M50 3 61 24 82 18 76 39 97 50 76 61 82 82 61 76 50 97 39 76 18 82 24 61 3 50 24 39 18 18 39 24Z M50 15 85 50 50 85 15 50Z M25 25H75V75H25Z M3 50H97 M50 3V97" transform="translate(7 7) scale(1.46)" fill="none" stroke="#d05248" stroke-width=".92" opacity=".62"/>
+    <g stroke="#ff796c" stroke-width="1.9" stroke-linejoin="round">
+      <path d="M80 38 116 59 80 80 44 59Z" fill="url(#top)"/>
+      <path d="M44 59 80 80V122L44 101Z" fill="url(#left)"/>
+      <path d="M80 80 116 59V101L80 122Z" fill="url(#right)"/>
+    </g>
+    <path d="m62 48 36 21m0-21L62 69m0 1v41m36-41v41M45 80l35 21 35-21" fill="none" stroke="#ff796c" opacity=".24"/>
+    <path d="M80 38 44 59l36 21 36-21M80 80v42" fill="none" stroke="#ff9d8d" stroke-width="1.2" stroke-linejoin="round"/>
+  </g>
+</svg>
