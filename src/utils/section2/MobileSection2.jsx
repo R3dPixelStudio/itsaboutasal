@@ -1,40 +1,32 @@
-import { useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import gsap from 'gsap';
 import { useGesture } from '@use-gesture/react';
 import { useBookStore } from '../store.js';
+import { BOOK_PAGES } from '../Configs.js';
 
 const BASE = import.meta.env.BASE_URL;
 
 const PROJECTS = [
   { 
     id: 1, title: 'Earth Experimental Museum', number: '01.', color: '#010ed9', 
-    img: `${BASE}textures/Books/mobile-showcase/book1-slice.jpg`,
-    pages: Array.from({ length: 6 }, (_, i) => `${BASE}textures/Books/book1/2k/book1-page${i + 1}.jpg`)
+    img: `${BASE}textures/Books/mobile-showcase/book1-slice.webp`,
+    pages: BOOK_PAGES.book1
   },
   { 
     id: 2, title: 'Jaryan Residential', number: '02.', color: '#9ddbda', 
-    img: `${BASE}textures/Books/mobile-showcase/book2-slice.jpg`, 
-    pages: Array.from({ length: 8 }, (_, i) => `${BASE}textures/Books/book2/2k/book2-page${i + 1}.jpg`)
+    img: `${BASE}textures/Books/mobile-showcase/book2-slice.webp`,
+    pages: BOOK_PAGES.book2
   },
   { 
     id: 3, title: 'Hormozan Hospital', number: '03.', color: '#99c704', 
-    img: `${BASE}textures/Books/mobile-showcase/book3-slice.jpg`,
-    pages: Array.from({ length: 8 }, (_, i) => `${BASE}textures/Books/book3/2k/book3-page${i + 1}.jpg`)
+    img: `${BASE}textures/Books/mobile-showcase/book3-slice.webp`,
+    pages: BOOK_PAGES.book3
   },
   { 
     id: 4, title: 'The Architect House', number: '04.', color: '#3B82F6', 
-    img: `${BASE}textures/Books/mobile-showcase/book4-slice.jpg`,
-    pages: Array.from({ length: 5 }, (_, i) => `${BASE}textures/Books/book4/2k/book4-page${i + 1}.jpg`)
+    img: `${BASE}textures/Books/mobile-showcase/book4-slice.webp`,
+    pages: BOOK_PAGES.book4
   }
-];
-
-// Top-level manual boundaries! 
-// Adjust these numbers until the scroll stops perfectly for each book.
-const SCROLL_BOUNDARIES = [
-  -1800, // Limit for Book 1
-  -2700, // Limit for Book 2
-  -2700, // Limit for Book 3
-  -1400  // Limit for Book 4
 ];
 
 export default function MobileSection2() {
@@ -43,6 +35,7 @@ export default function MobileSection2() {
   
   const expandedIndexRef = useRef(null);
   const setScrollDisabled = useBookStore((state) => state.setScrollDisabled);
+  const isOnWorks = useBookStore((state) => state.currentSection === 1 && !state.exitMode);
   
   const colsRef = useRef([]);
   const imgsRef = useRef([]);
@@ -58,18 +51,11 @@ export default function MobileSection2() {
 
   const transformState = useRef({ x: 0, y: 0, scale: 1 });
 
-  // Get the base manual number for the current book
-  const calculateBaseMinX = () => { 
-    const idx = expandedIndexRef.current;
-    if (idx === null ) return -3500; 
-    return SCROLL_BOUNDARIES[idx];
-  };
-
-  // Perfect CSS matrix math to calculate the shifted boundary when zoomed in!
   const getDynamicMinX = (currentScale) => {
-    const baseMinX = calculateBaseMinX();
-    const vw = window.innerWidth;
-    return (vw / 2) - ((vw / 2) - baseMinX) * currentScale;
+    const viewportWidth = zoomTargetRef.current?.clientWidth ?? window.innerWidth;
+    const trackWidth = filmRollRef.current?.offsetWidth ?? viewportWidth;
+    const origin = viewportWidth / 2;
+    return Math.min(0, origin - (trackWidth - origin) * currentScale);
   };
 
   //  Also prevents seeing white space on the LEFT side when zoomed in!
@@ -80,6 +66,7 @@ export default function MobileSection2() {
   
   const startAutoScroll = () => {
     if (autoScrollTween.current) autoScrollTween.current.kill();
+    if (expandedIndexRef.current === null) return;
     
     const minX = getDynamicMinX(transformState.current.scale);
     const maxX = getDynamicMaxX(transformState.current.scale);
@@ -116,13 +103,13 @@ export default function MobileSection2() {
         if (autoScrollTween.current) autoScrollTween.current.kill(); 
       },
       onDrag: ({ offset: [dx, dy] }) => {
-        if (expandedIndex === null) return;
+        if (expandedIndexRef.current === null) return;
         transformState.current.x = dx;
         transformState.current.y = dy;
         applyTransform();
       },
       onDragEnd: ({ velocity: [vx], direction: [dirX] }) => {
-        if (expandedIndex !== null) {
+        if (expandedIndexRef.current !== null) {
           const minX = getDynamicMinX(transformState.current.scale);
           const maxX = getDynamicMaxX(transformState.current.scale);
           
@@ -131,7 +118,7 @@ export default function MobileSection2() {
               
               const boost = vx * 500 * dirX; 
               // Clamp slide so it cannot break our dynamic bounds
-              const targetX = Math.max(minX, Math.min(100, transformState.current.x + boost));
+              const targetX = Math.max(minX, Math.min(maxX, transformState.current.x + boost));
               
               autoScrollTween.current = gsap.to(transformState.current, {
                   x: targetX,
@@ -149,12 +136,12 @@ export default function MobileSection2() {
         if (autoScrollTween.current) autoScrollTween.current.kill(); 
       },
       onPinch: ({ offset: [d] }) => {
-        if (expandedIndex === null) return;
+        if (expandedIndexRef.current === null) return;
         transformState.current.scale = Math.max(1, Math.min(d, 3.5)); 
         applyTransform();
       },
       onPinchEnd: () => {
-        if (expandedIndex !== null) {
+        if (expandedIndexRef.current !== null) {
           // Commit the new zoom scale to React state to instantly update the drag boundary math!
           setZoomScale(transformState.current.scale);
           startAutoScroll(); 
@@ -167,12 +154,12 @@ export default function MobileSection2() {
       drag: { 
         from: () => [transformState.current.x, transformState.current.y],
         // The bounds now dynamically breathe and stretch based on the exact zoom level!
-        bounds: { 
+        bounds: () => ({
             left: getDynamicMinX(zoomScale), 
             right: getDynamicMaxX(zoomScale), 
             top: -100 * zoomScale, 
-            bottom: 100 * zoomScale 
-        }, 
+            bottom: 100 * zoomScale
+        }),
         rubberband: 0.4
       },
       pinch: { scaleBounds: { min: 1, max: 4 }, rubberband: true },
@@ -233,7 +220,8 @@ export default function MobileSection2() {
     );
   };
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
+    expandedIndexRef.current = null;
     setScrollDisabled(false); 
 
     if (timelineRef.current) timelineRef.current.kill();
@@ -242,7 +230,6 @@ export default function MobileSection2() {
     timelineRef.current = gsap.timeline({
       onComplete: () => {
         setExpandedIndex(null);
-        expandedIndexRef.current = null; 
         setZoomScale(1); // Reset boundaries on close
       }
     });
@@ -264,7 +251,17 @@ export default function MobileSection2() {
 
       timelineRef.current.to(textsRef.current[i], { opacity: 1, duration: 0.4 }, 0.9);
     });
-  };
+  }, [setScrollDisabled]);
+
+  useEffect(() => {
+    if (!isOnWorks && expandedIndexRef.current !== null) handleClose();
+  }, [isOnWorks, handleClose]);
+
+  useEffect(() => () => {
+    timelineRef.current?.kill();
+    autoScrollTween.current?.kill();
+    if (expandedIndexRef.current !== null) setScrollDisabled(false);
+  }, [setScrollDisabled]);
 
   return (
     <div className="absolute inset-0 pt-20 pb-safe overflow-hidden bg-[#f4f4f4] flex flex-row select-none">
@@ -328,6 +325,7 @@ export default function MobileSection2() {
         onPointerDown={(e) => e.stopPropagation()}
       >
         <button 
+          aria-label="Close film roll"
           onClick={handleClose} 
           className="absolute top-26 right-6 z-50 w-12 h-12 bg-white/90 shadow-xl border border-gray-200 rounded-full flex items-center justify-center text-gray-800 text-xl font-bold cursor-pointer active:scale-90 transition-transform select-none"
         >
@@ -341,38 +339,17 @@ export default function MobileSection2() {
         )}
 
         <div ref={zoomTargetRef} className="w-full h-full flex items-center will-change-transform cursor-grab active:cursor-grabbing select-none">
-          <div ref={filmRollRef} className="flex flex-row gap-0 items-center px-[10vw]">
-            
-            {expandedIndex !== null && PROJECTS[expandedIndex].pages.map((pageSrc, idx, arr) => {
-              const isFirst = idx === 0;
-              const isLast = idx === arr.length - 1;
-              
-              let containerClass = "w-[85vw]";
-              let imgClass = "w-full";
-
-              if (isFirst) {
-                containerClass = "w-[42.5vw]";
-                imgClass = "w-[85vw] max-w-[85vw] -translate-x-1/2";
-              } else if (isLast) {
-                containerClass = "w-[42.5vw]";
-                imgClass = "w-[85vw] max-w-[85vw] translate-x-0"; 
-              }
-
-              return (
-                <div 
-                  key={`page-${idx}`} 
-                  className={`flex-shrink-0 ${containerClass} overflow-hidden shadow-sm pointer-events-none select-none`}
-                >
-                  <img 
-                    src={pageSrc} 
-                    alt={`Page ${idx + 1}`} 
-                    draggable="false" 
-                    className={`${imgClass} h-auto object-cover bg-white select-none relative z-10`} 
-                  />
-                </div>
-              );
-            })}
-
+          <div ref={filmRollRef} className="flex w-max shrink-0 items-center px-[10vw]">
+            {expandedIndex !== null && PROJECTS[expandedIndex].pages.map(({ pageMap }, index) => (
+              <div key={pageMap} className="w-[85vw] flex-none overflow-hidden shadow-sm pointer-events-none select-none">
+                <img
+                  src={pageMap}
+                  alt={`Page ${index + 1}`}
+                  draggable="false"
+                  className="block w-full h-auto bg-white select-none"
+                />
+              </div>
+            ))}
           </div>
         </div>
       </div>

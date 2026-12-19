@@ -20,16 +20,8 @@ export function collectAssetPaths(device) {
     deviceBookConfig.forEach(book => {
       if (book.coverMap) texturePaths.add(book.coverMap);
       if (book.firstPageMap) texturePaths.add(book.firstPageMap);
-      if (book.firstPageMapFlipped) texturePaths.add(book.firstPageMapFlipped);
-      if (book.backMap) texturePaths.add(book.backMap);
       if (book.spineMap) texturePaths.add(book.spineMap);
-      if (book.coverTrickMap) texturePaths.add(book.coverTrickMap);
-
-      if (book.pages) {
-        book.pages.forEach(page => {
-          if (page.pageMap) texturePaths.add(page.pageMap);
-        });
-      }
+      if (book.pages[0]) texturePaths.add(book.pages[0].pageMap);
     });
   }
 
@@ -58,7 +50,7 @@ export function collectAssetPaths(device) {
   const BASE = import.meta.env.BASE_URL;
 
   if (device !== 'mobile') {
-    texturePaths.add(`${BASE}textures/wood/godLAST2K.jpg`);
+    texturePaths.add(`${BASE}textures/wood/1k/godLAST1K.jpg`);
     texturePaths.add(`${BASE}images/light.png`);
     // Notice we removed the dot (.) from the start of the models path too!
     modelPaths.add(`${BASE}models/shelfcombinednomat4.glb`);

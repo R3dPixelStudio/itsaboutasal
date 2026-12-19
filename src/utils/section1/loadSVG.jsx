@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect, useRef, Suspense } from 'react';
 import MeshlinePath from './MeshlinePath.jsx';
+import { getSvgBounds } from './getSvgBounds.js';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 
@@ -23,7 +24,7 @@ export default function SvgToMeshline({
 
   const animationTimeline = useRef();
   
-  // THE GAME DEV FIX: A proxy object that GSAP can safely mutate without breaking Three.js!
+  // a proxy object that GSAP can safely mutate without breaking three.js!
   const targetRotation = useRef(0);
   const proxyRotation = useRef({ z: 0 }); 
   const hasTriggeredGroupHover = useRef(false);
@@ -33,36 +34,15 @@ export default function SvgToMeshline({
   const drawingRef = useRef(); 
   const animationRef = useRef(); 
 
-  const { paths, cx, cy, width, height } = useMemo(() => {
-    if (!svgData?.paths) return { paths: [], cx: 0, cy: 0, width: 1, height: 1 };
-    
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    
-    svgData.paths.forEach((path) =>
-      path.subPaths.forEach((subPath) =>
-        subPath.getPoints().forEach((p) => {
-          if (p.x < minX) minX = p.x;
-          if (p.y < minY) minY = p.y;
-          if (p.x > maxX) maxX = p.x;
-          if (p.y > maxY) maxY = p.y;
-        })
-      )
-    );
-
-    const w = (maxX - minX) * scaleFactor;
-    const h = (maxY - minY) * scaleFactor;
-    return { 
-      paths: svgData.paths, 
-      cx: (minX + maxX) / 2, 
-      cy: (minY + maxY) / 2, 
-      width: w, 
-      height: h 
-    };
-  }, [svgData, scaleFactor]);
+  const bounds = useMemo(() => getSvgBounds(svgData), [svgData]);
+  const { cx, cy } = bounds;
+  const paths = svgData?.paths ?? [];
+  const width = bounds.width * scaleFactor;
+  const height = bounds.height * scaleFactor;
 
   const pivotOffset = customPivot ? [(cx - customPivot.x) * scaleFactor, -(cy - customPivot.y) * scaleFactor, 0] : [0, 0, 0];
 
-  // Grab contextSafe from GSAP so our click/hover events animate safely within React's lifecycle
+  // Grab contextSafe from GSAP so our click/hover events animate safely within Reacts lifecycle
   const { contextSafe } = useGSAP(() => {
     if (hoverAnimation === "earthOrbit") {
       const dummy = { t: 0 };
@@ -95,8 +75,8 @@ export default function SvgToMeshline({
     } 
   }, { dependencies: [hoverAnimation] });
 
-  // THE NEW TURBINE PHYSICS ENGINE - Button Mashing Enabled!
-  const triggerTurbineSpin = contextSafe(() => {
+  // THE TURBINE PHYSICS -
+  const triggerTurbineSpin = useMemo(() => contextSafe(() => {
     if (hoverAnimation === 'turbine' && animationRef.current) {
         targetRotation.current -= Math.PI * 2; // Always queue another full 360-degree spin
         
@@ -120,9 +100,9 @@ export default function SvgToMeshline({
             }
         });
     }
-  });
+  }), [contextSafe, hoverAnimation]);
 
-  // Keep group animations (Earth) synced, and automatically spin the turbine if the group is hovered
+  // Keep group animations (Earth,...) synced, and automatically spin the turbine if the group is hovered
   useEffect(() => {
     if (!isDrawn) return;
     
@@ -140,7 +120,7 @@ export default function SvgToMeshline({
          animationTimeline.current.pause();
       }
     }
-  }, [isGroupHovered, isDrawn, hoverAnimation]);
+  }, [isGroupHovered, isDrawn, hoverAnimation, triggerTurbineSpin]);
 
   useEffect(() => {
     if (forceComplete && !isDrawn) {
@@ -168,13 +148,9 @@ export default function SvgToMeshline({
     if (isPuppetPart) onPuppetHover(false);
   };
 
-  const handlePointerDown = (e) => {
+  const handlePointerDown = () => {
     if (!isDrawn) return;
-    
-    // MAGIC UX FIX: Removed e.stopPropagation() entirely! 
-    // Now if they tap the turbine and immediately swipe, the screen scrolls perfectly.
-    
-    triggerTurbineSpin(); 
+    triggerTurbineSpin();
   };
 
   if (!svgData) return null;

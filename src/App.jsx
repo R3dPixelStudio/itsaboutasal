@@ -9,7 +9,6 @@ export default function App() {
   // 1. Run scaling logic (Fonts/Rems)
   useScalingLogic();
 
-  const isLoadedAndStarted = useBookStore((state) => state.isLoadedAndStarted);
   const setLoadedAndStarted = useBookStore((state) => state.setLoadedAndStarted);
 
   // 2. SAFETY: Force 'false' on mount to prevent "Auto-Start" bugs

@@ -6,19 +6,20 @@ export default function BackgroundImage({ url, position = [0,0,0], scale = [1,1,
   const meshRef = useRef();
 
   useEffect(() => {
-    if (meshRef.current) {
-      meshRef.current.material.opacity = 0;
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    if (!isHovered && mesh.material.opacity === 0) {
+      mesh.visible = false;
+      return;
     }
-  }, []);
+    if (isHovered) mesh.visible = true;
 
-  useEffect(() => {
-    if (meshRef.current) {
-      gsap.to(meshRef.current.material, { 
-        opacity: isHovered ? 1 : 0, 
-        duration: 0.5,
-        overwrite: "auto" // Stops flickering if you swipe your mouse wildly
-      });
-    }
+    const fade = gsap.to(mesh.material, {
+      opacity: isHovered ? 1 : 0,
+      duration: 0.5,
+      onComplete: () => { mesh.visible = isHovered; },
+    });
+    return () => fade.kill();
   }, [isHovered]);
 
   if (!texture) return null;
@@ -26,6 +27,7 @@ export default function BackgroundImage({ url, position = [0,0,0], scale = [1,1,
   return (
     <mesh
       ref={meshRef}
+      visible={false}
       position={position}
       scale={scale}
       renderOrder={-1}

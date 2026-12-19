@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useScroll } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import gsap from 'gsap';
@@ -12,6 +12,8 @@ export default function ScrollHandler() {
   const isLocked = useRef(false);
   const touchStartY = useRef(0);
   const scrollFunctionsRef = useRef(null);
+  const scrollTween = useRef(null);
+  const exitDelay = useRef(null);
 
   const {
     currentSection,
@@ -28,27 +30,32 @@ export default function ScrollHandler() {
   const scrollDenominator = Math.max(1, pages - 1);
 
   // --- CORE SCROLL FUNCTION ---
-  const performScroll = (targetPage, speed = 1.0) => {
+  const performScroll = useCallback((targetPage, speed = 1.0) => {
       const el = scroll.el;
-      
-      // CRITICAL FIX: Proportional Math
-      // We calculate the maximum possible scroll distance (scrollHeight - clientHeight)
-      // Then we jump to the percentage needed for the target page.
-      const maxScroll = el.scrollHeight - el.clientHeight;
-      const targetScrollTop = (targetPage / scrollDenominator) * maxScroll;
+      exitDelay.current?.kill();
+      scrollTween.current?.kill();
+      isLocked.current = true;
 
-      gsap.to(el, {
-        scrollTop: targetScrollTop,
+      const progress = { offset: el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight) };
+      scrollTween.current = gsap.to(progress, {
+        offset: targetPage / scrollDenominator,
         duration: speed,
         ease: 'power3.inOut',
-        onStart: () => { isLocked.current = true; },
+        onUpdate: () => { el.scrollTop = progress.offset * (el.scrollHeight - el.clientHeight); },
         onComplete: () => {
-          setCurrentSection(targetPage); 
-          setExitMode(null);
+          scrollTween.current = null;
           isLocked.current = false;
+          setCurrentSection(targetPage);
+          setExitMode(null);
         },
       });
-  };
+  }, [scroll.el, scrollDenominator, setCurrentSection, setExitMode]);
+
+  useEffect(() => () => {
+    exitDelay.current?.kill();
+    scrollTween.current?.kill();
+    isLocked.current = false;
+  }, []);
 
   useEffect(() => {
     const el = scroll.el;
@@ -56,11 +63,15 @@ export default function ScrollHandler() {
     // Force CSS to lock native scrolling
     el.style.overflow = 'hidden'; 
     el.style.touchAction = 'none';
+    el.style.overflowAnchor = 'none';
 
     // --- EXIT ANIMATION HELPERS ---
     const sequenceExit = (exitSignal, targetPage) => {
         setExitMode(exitSignal); 
-        gsap.delayedCall(0.8, () => performScroll(targetPage));
+        exitDelay.current = gsap.delayedCall(0.8, () => {
+          exitDelay.current = null;
+          performScroll(targetPage);
+        });
     };
 
     const parallelExit = (exitSignal, targetPage) => {
@@ -131,14 +142,11 @@ export default function ScrollHandler() {
         }
     };
 
-    // --- RESIZE HANDLER ---
-    // Keeps sections aligned if window size changes
-    const handleResize = () => {
-       if (!isLocked.current) {
-           const maxScroll = el.scrollHeight - el.clientHeight;
-           const currentIdx = useBookStore.getState().currentSection;
-           el.scrollTop = (currentIdx / scrollDenominator) * maxScroll;
-       }
+    const alignToSection = () => {
+      if (isLocked.current) return;
+      const index = useBookStore.getState().currentSection;
+      const target = index / scrollDenominator * (el.scrollHeight - el.clientHeight);
+      if (Math.abs(el.scrollTop - target) > 1) el.scrollTop = target;
     };
 
     // Attach Listeners
@@ -148,16 +156,18 @@ export default function ScrollHandler() {
     el.addEventListener('touchmove', handleTouchMove, { passive: false });
     el.addEventListener('touchend', handleTouchEnd, { passive: false });
 
-    window.addEventListener('resize', handleResize);
+    el.addEventListener('scroll', alignToSection);
+    window.addEventListener('resize', alignToSection);
 
     return () => {
       el.removeEventListener('wheel', handleWheel);
       el.removeEventListener('touchstart', handleTouchStart);
       el.removeEventListener('touchmove', handleTouchMove);
       el.removeEventListener('touchend', handleTouchEnd);
-      window.removeEventListener('resize', handleResize);
+      el.removeEventListener('scroll', alignToSection);
+      window.removeEventListener('resize', alignToSection);
     };
-  }, [scroll, currentSection, size, setExitMode, pages, scrollDenominator, setCurrentSection]);
+  }, [scroll, currentSection, size, setExitMode, pages, scrollDenominator, performScroll]);
 
   // --- NAV BAR LISTENER ---
   useEffect(() => {

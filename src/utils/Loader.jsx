@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useProgress } from "@react-three/drei";
+import { useBookStore } from "./store.js";
 
 const LOGO_SVG_URL = `${import.meta.env.BASE_URL}svg/loading-svg.svg`;
 
 const Loader = ({ onEnter }) => {
   const { progress } = useProgress();
+  const isSceneReady = useBookStore((state) => state.isSceneReady);
   const [displayProgress, setDisplayProgress] = useState(0);
   const [isReady, setIsReady] = useState(false);
   const [isFading, setIsFading] = useState(false);
@@ -21,11 +23,13 @@ const Loader = ({ onEnter }) => {
 
   // Ready State
   useEffect(() => {
-    if (displayProgress === 100) {
+    if (isSceneReady && displayProgress === 100) {
       const t = setTimeout(() => setIsReady(true), 500);
       return () => clearTimeout(t);
     }
-  }, [displayProgress]);
+  }, [displayProgress, isSceneReady]);
+
+  const canEnter = isSceneReady && isReady;
 
   const handleClick = () => {
     setIsFading(true);
@@ -57,7 +61,7 @@ const Loader = ({ onEnter }) => {
         <img src={LOGO_SVG_URL} alt="Logo" className="w-[200px] md:w-[250px] h-auto" />
 
         {/* Bar */}
-        {!isReady && (
+        {!canEnter && (
           <div className="w-[200px] h-1 bg-gray-100 rounded-full overflow-hidden">
             <div 
               className="h-full bg-black transition-all duration-100 ease-linear"
@@ -67,7 +71,7 @@ const Loader = ({ onEnter }) => {
         )}
 
         {/* Button */}
-        {isReady && (
+        {canEnter && (
           <button 
             onClick={handleClick} 
             className="text-xl font-bold tracking-[0.2em] uppercase animate-in fade-in zoom-in cursor-pointer hover:scale-110 transition-transform p-4"

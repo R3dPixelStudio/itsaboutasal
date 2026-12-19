@@ -1,7 +1,6 @@
-import { useState, useRef, useMemo, useEffect } from 'react';
+import { lazy, Suspense, useState, useRef, useMemo, useEffect } from 'react';
 import { Plane, Html } from '@react-three/drei';
-import { useThree } from '@react-three/fiber'; 
-import { DotLottieReact } from '@lottiefiles/dotlottie-react';
+import { getSvgBounds } from './getSvgBounds.js';
 import SvgToMeshline from "./loadSVG.jsx";
 import BackgroundImage from './BackgroundImage.jsx';
 import { 
@@ -9,9 +8,10 @@ import {
   SVG_DRAW_BG_IMAGES, 
   SVG_DRAW_GROUPS, 
   SVG_DRAW_LAYOUTS,
-  HTML_PUPPET_LAYOUTS 
 } from '../Configs.js';
 import { useBookStore } from '../store.js';
+
+const PuppetLottie = lazy(() => import('./PuppetLottie.jsx'));
 
 // --- Shared Group Component ---
 function StandardGroup({ group, groupIndex, bgConfig, bgLayout, groupPartsLayout, assetMap, isStarted, activeGroup, activePart, handleSvgComplete, baseScaleFactor }) {
@@ -19,6 +19,7 @@ function StandardGroup({ group, groupIndex, bgConfig, bgLayout, groupPartsLayout
     // MAGIC GAME FIX: Track every single tap as an integer to send "Pulses" to the children!
     const [pulse, setPulse] = useState(0); 
     const timerRef = useRef(null);
+    useEffect(() => () => clearTimeout(timerRef.current), []);
 
     const activate = (e) => {
         setIsHovered(true);
@@ -76,58 +77,10 @@ function StandardGroup({ group, groupIndex, bgConfig, bgLayout, groupPartsLayout
     );
 }
 
-// --- Anchored Lottie Component (100% UNTOUCHED) ---
-function PuppetLottie({ url, deviceType }) {
-  const setPuppetReady = useBookStore((state) => state.setPuppetReady);
-  const isPuppetReady = useBookStore((state) => state.isPuppetReady);
-  const [dotLottie, setDotLottie] = useState(null);
-  const isHoveringRef = useRef(false);
-  const { gl } = useThree();
-  const puppetLayout = HTML_PUPPET_LAYOUTS[deviceType] || { scale: 0.35 };
-
-  useEffect(() => {
-    if (!dotLottie) return;
-    const onLoad = () => setPuppetReady(true);
-    const onLoop = () => { if (!isHoveringRef.current) dotLottie.pause(); };
-    if (dotLottie.isReady || dotLottie.isLoaded) setPuppetReady(true);
-    else { dotLottie.addEventListener('load', onLoad); dotLottie.addEventListener('ready', onLoad); }
-    dotLottie.addEventListener('loop', onLoop);
-    return () => {
-        dotLottie.removeEventListener('load', onLoad);
-        dotLottie.removeEventListener('ready', onLoad);
-        dotLottie.removeEventListener('loop', onLoop);
-    };
-  }, [dotLottie, setPuppetReady]);
-
-  return (
-    <Html 
-        transform center 
-        portal={{ current: gl.domElement.parentNode }} 
-        zIndexRange={[100, 0]}
-        position={[puppetLayout.offsetX || 0, puppetLayout.offsetY || 0, 0]} 
-        scale={puppetLayout.scale || 0.35}
-    >
-      <div
-        className="flex items-center justify-center"
-        style={{
-          width: '1080px',
-          height: '1080px',
-          opacity: isPuppetReady ? 1 : 0,
-          transition: 'opacity 0.2s ease-in',
-          pointerEvents: isPuppetReady ? 'auto' : 'none',
-        }}
-        onMouseEnter={() => { isHoveringRef.current = true; dotLottie?.play(); }}
-        onMouseLeave={() => { isHoveringRef.current = false; }}
-      >
-         <DotLottieReact src={url} loop autoplay={false} dotLottieRefCallback={setDotLottie} backgroundColor="transparent" style={{ width: '100%', height: '100%' }} />
-      </div>
-    </Html>
-  );
-}
-
 export default function SvgDraw({ assetMap }) {
   const isStarted = useBookStore((state) => state.isLoadedAndStarted);
   const deviceType = useBookStore((state) => state.deviceType);
+  const setPuppetReady = useBookStore((state) => state.setPuppetReady);
   const setPuppetDrawn = useBookStore((state) => state.setPuppetDrawn);
   const isPuppetReady = useBookStore((state) => state.isPuppetReady);  
   const isPuppetDrawn = useBookStore((state) => state.isPuppetDrawn); 
@@ -137,6 +90,9 @@ export default function SvgDraw({ assetMap }) {
   const [hasTappedBoard, setHasTappedBoard] = useState(false);
   
   const layouts = useMemo(() => SVG_DRAW_LAYOUTS[deviceType], [deviceType]);
+  const puppetGroup = SVG_DRAW_GROUPS.find((group) => group.isPuppet);
+  const puppetSvg = assetMap?.get(puppetGroup.parts[0]);
+  const puppetHeight = useMemo(() => getSvgBounds(puppetSvg).height, [puppetSvg]);
   const boardLayouts = useMemo(() => BOARD_LAYOUTS[deviceType], [deviceType]);
 
   const handleSvgComplete = () => {
@@ -158,7 +114,7 @@ export default function SvgDraw({ assetMap }) {
         </Plane>
 
         {deviceType === 'mobile' && !hasTappedBoard && isStarted && (
-           <Html position={[boardLayouts.position[0], boardLayouts.position[1] - 1, boardLayouts.position[2] + 0.05]} center transform scale={0.12}>
+           <Html position={[boardLayouts.position[0], boardLayouts.position[1] - 1.46, boardLayouts.position[2] + 0.05]} center transform scale={0.12}>
                <div className="bg-black/60 text-white px-6 py-3 rounded-full text-lg tracking-wide animate-pulse shadow-lg pointer-events-none select-none whitespace-nowrap">
                    Tap drawings to interact
                </div>
@@ -172,8 +128,6 @@ export default function SvgDraw({ assetMap }) {
         const baseScaleFactor = groupLayoutConfig.baseScaleFactor;
 
         if (group.isPuppet) {
-          const partUrl = group.parts[0]; 
-          const svgData = assetMap?.get(partUrl);
           const pos = groupLayoutConfig.position || [0, 0, 0];
           const scl = groupLayoutConfig.scale || 1;
           const isActive = isStarted && groupIndex === activeGroup;
@@ -183,12 +137,20 @@ export default function SvgDraw({ assetMap }) {
             <group key={groupIndex} position={pos} scale={[scl, scl, scl]}>
               {!isPuppetReady && (
                 <SvgToMeshline 
-                    svgData={svgData} isActive={isActive} forceComplete={forceComplete} 
+                    svgData={puppetSvg} isActive={isActive} forceComplete={forceComplete}
                     onComplete={handleSvgComplete} baseScaleFactor={baseScaleFactor} 
                     isPuppetPart={true} onPuppetHover={() => {}} 
                 />
               )}
-              {isPuppetDrawn && group.lottieUrl && <PuppetLottie url={group.lottieUrl} deviceType={deviceType} />}
+              {isPuppetDrawn && group.lottieUrl && puppetHeight > 0 && (
+                <Suspense fallback={null}>
+                  <PuppetLottie
+                    url={group.lottieUrl}
+                    figureHeight={puppetHeight * baseScaleFactor}
+                    onReady={setPuppetReady}
+                  />
+                </Suspense>
+              )}
             </group>
           );
         }

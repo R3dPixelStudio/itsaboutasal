@@ -244,7 +244,7 @@ export function ContactSection() {
         </div>
 
         <div className="profile-img absolute top-25 left-0  z-30 pointer-events-none w-30 h-30 md:w-50 md:h-50 rounded-full border-4 border-white shadow-lg overflow-hidden">
-           <img src={`${import.meta.env.BASE_URL}images/asali.jpg`} alt="Portrait" className="w-full h-full object-cover" />
+           <img src={`${import.meta.env.BASE_URL}images/about-portrait.webp`} alt="Portrait of a woman with curly hair in a dark blazer" className="w-full h-full object-cover" />
         </div>
 
         <div className="absolute inset-0 overflow-hidden z-20 pointer-events-none">

@@ -1,163 +1,185 @@
-import { useRef, useMemo, useCallback } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useThree } from '@react-three/fiber';
+import { useShallow } from 'zustand/react/shallow';
 import gsap from 'gsap';
-import * as THREE from 'three';
-import { useGSAP } from '@gsap/react';
-import Pages from './FinalPage';
-import { Cover, Spine } from './BookParts.jsx';
-import { BOOK_TARGETS } from '../Configs.js';
+import { MathUtils, SRGBColorSpace } from 'three';
+import Pages from './FinalPage.jsx';
+import { createFlyleafMaterial } from './createFlyleafMaterial.js';
+import { Cover, PAGE_HEIGHT, PAGE_WIDTH, Spine } from './BookParts.jsx';
+import { BOOKSHELF_CAMERA_X } from '../Configs.js';
 import { useBookStore } from '../store.js';
+import { useBookPageTextures } from './useBookPageTextures.js';
 
-const PAGE_WIDTH = 1.28;
+const READING_DEPTH = 1.8;
+const MAX_READING_SCALE = 1.2;
+// Include the height of the resting paper above the binding in the framing calculation.
+const PAPER_DEPTH_MARGIN = 0.25;
 
-export default function Book({ config, assetMap }) {
-    const groupRef = useRef();
-    const frontCoverPivot = useRef();
-    const backCoverPivot = useRef();
-    const spinePivot = useRef();
+function cubic(start, firstControl, lastControl, end, t) {
+    const rest = 1 - t;
+    return rest ** 3 * start + 3 * rest ** 2 * t * firstControl + 3 * rest * t ** 2 * lastControl + t ** 3 * end;
+}
 
-    // --- ARMOR CHARMS: Safe fallbacks prevent crashes during frantic window resizing! ---
-    const safePosition = config?.position || [0, 0, 0];
-    const safeRotation = config?.rotation || [0, Math.PI / 2, 0];
-    const safeCoverOffsetFront = config?.coverOffset?.front || [0, 0, 0];
-    const safeCoverOffsetBack = config?.coverOffset?.back || [0, 0, 0];
-    
-    const initialPosition = useMemo(() => new THREE.Vector3(...safePosition), [safePosition]);
-    const initialRotation = useMemo(() => new THREE.Euler(...safeRotation), [safeRotation]);
-    const motion = config?.motion || { pullZ: 0.6, flyRotation: [0, Math.PI/2, 0] };
+export default function Book({ config, assetMap, shelfLayout }) {
+    const group = useRef();
+    const frontCover = useRef();
+    const sheets = useRef();
+    const spine = useRef();
+    const flight = useRef({ progress: 0 });
+    const readingPose = useRef(null);
+    const [flightFinished, setFlightFinished] = useState(false);
 
-    const { 
-        selectedBookId,
-        currentPage,
-        bookState,
-        selectBook,
-        deviceType,
-        setBookInteractive,
-        resetBookSelection,
-        setBookStateToClosing
-    } = useBookStore();
+    const { camera, size, viewportHeight } = useThree(useShallow((state) => ({
+        camera: state.camera,
+        size: state.size,
+        viewportHeight: state.viewport.height,
+    })));
+    const [phase, currentPage] = useBookStore(useShallow((state) => (
+        state.selectedBookId === config.id ? [state.bookState, state.currentPage] : ['SHELF', 0]
+    )));
+    const isSelected = phase !== 'SHELF';
+    const firstSpread = assetMap.get(config.pages[0]?.pageMap);
+    if (firstSpread && firstSpread.colorSpace !== SRGBColorSpace) {
+        firstSpread.colorSpace = SRGBColorSpace;
+        firstSpread.needsUpdate = true;
+    }
+    const lineArt = assetMap.get(config.firstPageMap);
+    const flyleafMaterial = useMemo(() => createFlyleafMaterial(lineArt), [lineArt]);
+    useEffect(() => () => flyleafMaterial.dispose(), [flyleafMaterial]);
+    const pageMaps = useBookPageTextures(config.pages, isSelected, firstSpread);
+    const [shelfX, shelfY, shelfZ] = config.position;
+    const [shelfRX, shelfRY, shelfRZ] = config.rotation;
+    const { pullZ } = config.motion;
+    const frontOffset = config.coverOffset.front;
+    const backOffset = config.coverOffset.back;
+    const pageAnchor = useMemo(() => [frontOffset[0], 0, 0.037], [frontOffset]);
 
-    const isSelected = selectedBookId === config?.id;
-    // Fallback for target config as well!
-    const targetConfig = BOOK_TARGETS[deviceType] || { position: [0,0,0], rotation: [0,0,0] };
+    const applyFlight = useCallback(() => {
+        const { progress } = flight.current;
+        const target = readingPose.current;
+        const tilt = Math.sin(Math.PI * progress);
+        group.current.position.set(
+            cubic(shelfX, shelfX, target.x, target.x, progress),
+            cubic(shelfY, shelfY + 0.06, target.y + 0.2, target.y, progress),
+            cubic(shelfZ, shelfZ + 1.8 * pullZ, target.z + 0.08, target.z, progress),
+        );
+        group.current.rotation.set(
+            MathUtils.lerp(shelfRX, 0, progress) - tilt * 0.09,
+            MathUtils.lerp(shelfRY, 0, MathUtils.smoothstep(progress, 0.08, 0.94)),
+            MathUtils.lerp(shelfRZ, 0, progress) + tilt * 0.045,
+        );
+        group.current.scale.setScalar(MathUtils.lerp(1, target.scale, progress));
+        sheets.current?.setCoverTurn(MathUtils.clamp(-frontCover.current.rotation.y / Math.PI, 0, 1));
+    }, [shelfX, shelfY, shelfZ, shelfRX, shelfRY, shelfRZ, pullZ]);
 
-    const handleSelect = () => {
-        if (bookState === 'SHELF' && config) {
-            selectBook(config.id, config.pages?.length || 0);
+    useLayoutEffect(() => {
+        const [groupX, groupY, groupZ] = shelfLayout.position;
+        const halfHeight = (camera.position.z - READING_DEPTH - PAPER_DEPTH_MARGIN) / camera.projectionMatrix.elements[5];
+        const halfWidth = halfHeight * size.width / Math.max(1, size.height);
+        // The HTML sidebar occupies the left third, and navigation sits above and below the spread.
+        const left = size.width / 3 + 32;
+        const right = size.width - 32;
+        const top = Math.min(164, size.height * 0.34);
+        const bottom = size.height - Math.min(96, size.height * 0.22);
+        const worldWidth = 2 * halfWidth * (right - left) / Math.max(1, size.width);
+        const worldHeight = 2 * halfHeight * (bottom - top) / Math.max(1, size.height);
+        const scale = Math.max(0.1, Math.min(worldWidth / (2 * PAGE_WIDTH), worldHeight / PAGE_HEIGHT, MAX_READING_SCALE));
+        const centerX = BOOKSHELF_CAMERA_X + halfWidth * ((left + right) / Math.max(1, size.width) - 1);
+        const centerY = halfHeight * (1 - (top + bottom) / Math.max(1, size.height));
+
+        readingPose.current = {
+            x: (centerX - groupX) / shelfLayout.scale - frontOffset[0],
+            y: (centerY - groupY - viewportHeight) / shelfLayout.scale,
+            z: (READING_DEPTH - groupZ) / shelfLayout.scale,
+            scale: scale / shelfLayout.scale,
+        };
+        applyFlight();
+    }, [applyFlight, camera, size, shelfLayout, viewportHeight, frontOffset]);
+
+    useLayoutEffect(() => {
+        if (phase === 'SHELF') {
+            flight.current.progress = 0;
+            frontCover.current.rotation.y = 0;
+            frontCover.current.position.z = frontOffset[2];
+            spine.current.rotation.y = Math.PI / 2;
+            applyFlight();
+            return;
         }
+
+        if (phase !== 'OPENING' && phase !== 'CLOSING') return;
+
+        const opening = phase === 'OPENING';
+        const cover = frontCover.current;
+        const spineRotation = spine.current.rotation;
+        const timeline = gsap.timeline({
+            onUpdate: applyFlight,
+            onComplete: () => {
+                if (opening) setFlightFinished(true);
+                else if (useBookStore.getState().selectedBookId === config.id) {
+                    useBookStore.getState().resetBookSelection();
+                }
+            },
+        });
+
+        if (opening) {
+            setFlightFinished(false);
+            timeline.to(flight.current, { progress: 1, duration: 1.02, ease: 'power2.inOut' });
+            timeline.to(cover.rotation, { y: -Math.PI, duration: 0.79, ease: 'sine.inOut' });
+            timeline.to(cover.position, { z: -0.035, duration: 0.79, ease: 'sine.inOut' }, '<');
+            timeline.to(spineRotation, { y: 0, duration: 0.66, ease: 'sine.inOut' }, '<');
+        } else {
+            timeline.to(cover.rotation, { y: 0, duration: 0.64, ease: 'sine.inOut' });
+            timeline.to(cover.position, { z: frontOffset[2], duration: 0.64, ease: 'sine.inOut' }, '<');
+            timeline.to(spineRotation, { y: Math.PI / 2, duration: 0.55, ease: 'sine.inOut' }, '<');
+            timeline.to(flight.current, { progress: 0, duration: 0.95, ease: 'power2.inOut' });
+        }
+
+        return () => timeline.kill();
+    }, [phase, applyFlight, config.id, frontOffset]);
+
+    useEffect(() => {
+        const store = useBookStore.getState();
+        if (phase === 'OPENING' && flightFinished && pageMaps && store.selectedBookId === config.id) {
+            store.setBookInteractive();
+        }
+    }, [phase, flightFinished, pageMaps, config.id]);
+
+    const finishPagesClosing = useCallback(() => {
+        const store = useBookStore.getState();
+        if (store.selectedBookId === config.id && store.bookState === 'PAGES_CLOSING') {
+            store.setBookStateToClosing();
+        }
+    }, [config.id]);
+
+    const select = (event) => {
+        event.stopPropagation();
+        const store = useBookStore.getState();
+        if (store.bookState === 'SHELF') store.selectBook(config.id, config.pages.length);
     };
 
-    const handleFlipBackComplete = useCallback(() => {
-        setBookStateToClosing();
-    }, [setBookStateToClosing]);
-
-    useGSAP(() => {
-        if (isSelected && bookState === 'OPENING') {
-            const tl = gsap.timeline({ onComplete: () => setBookInteractive() });
-            
-            tl.to(groupRef.current.position, {
-                z: initialPosition.z + motion.pullZ, 
-                duration: 0.4,
-                ease: "power2.out"
-            });
-            tl.to(groupRef.current.rotation, {
-                x: motion.flyRotation[0],
-                y: motion.flyRotation[1],
-                z: motion.flyRotation[2],
-                duration: 0.3
-            }, "<"); 
-
-            tl.to(groupRef.current.position, {
-                x: targetConfig.position[0],
-                y: targetConfig.position[1],
-                duration: 0.8,
-                ease: "power2.inOut"
-            }, ">-0.1");
-            
-            tl.to(groupRef.current.rotation, {
-                x: targetConfig.rotation[0],
-                y: targetConfig.rotation[1],
-                z: targetConfig.rotation[2],
-                duration: 0.8,
-                ease: "power2.inOut"
-            }, "<"); 
-
-            tl.to(groupRef.current.position, {
-                z: targetConfig.position[2],
-                duration: 0.6,
-                ease: "power3.out"
-            }, ">-0.4");
-
-            tl.to(frontCoverPivot.current.rotation, { y: -Math.PI, duration: 1.2, ease: "power2.inOut" }, "-=0.8");
-            tl.to(spinePivot.current.rotation, { y: 0, duration: 1.0, ease: "power2.inOut" }, "<" );
-        } 
-        
-        else if (isSelected && bookState === 'CLOSING') {
-            const tl = gsap.timeline({
-                 onComplete: () => { resetBookSelection() }
-            });
-
-            tl.to(frontCoverPivot.current.rotation, { y: 0, duration: 0.8, ease: "power2.inOut" });
-            tl.to(spinePivot.current.rotation, { y: -Math.PI / 2, duration: 0.5, ease: "power2.inOut" }, "<0.1");
-            tl.to(frontCoverPivot.current.position, { z: safeCoverOffsetFront[2], duration: 0.1 }, "<");
-            tl.to(backCoverPivot.current.position, { z: safeCoverOffsetBack[2], duration: 0.1 }, "<");
-
-            tl.to(groupRef.current.position, {
-                z: initialPosition.z + motion.pullZ, 
-                duration: 0.5,
-                ease: "power2.in"
-            }, "<0.3");
-
-            tl.to(groupRef.current.position, {
-                x: initialPosition.x,
-                y: initialPosition.y,
-                duration: 0.7,
-                ease: "power2.inOut"
-            });
-            tl.to(groupRef.current.rotation, {
-                x: motion.flyRotation[0],
-                y: motion.flyRotation[1],
-                z: motion.flyRotation[2],
-                duration: 0.7,
-                ease: "power2.inOut"
-            }, "<");
-
-            tl.to(groupRef.current.position, {
-                z: initialPosition.z,
-                duration: 0.4,
-                ease: "back.out(1.2)"
-            });
-            tl.to(groupRef.current.rotation, {
-                x: initialRotation.x,
-                y: initialRotation.y,
-                z: initialRotation.z,
-                duration: 0.4,
-                ease: "power1.out"
-            }, "<");
-        }
-    }, {dependencies: [isSelected, bookState, config, deviceType]});
-
-    // If React throws us an empty shell during a rapid resize, we peacefully render nothing!
-    if (!config) return null;
-
     return (
-        <group 
-            ref={groupRef} 
-            position={initialPosition} 
-            rotation={initialRotation}
-            onClick={(e) => { e.stopPropagation(); handleSelect(); }}
-        >
-            <group ref={backCoverPivot} position={safeCoverOffsetBack}>
-                 <Cover config={config} side="back" assetMap={assetMap} renderOrder={1} />
+        <group ref={group} onClick={select}>
+            <group position={backOffset}>
+                <Cover config={config} side="back" assetMap={assetMap} />
             </group>
-            <group ref={frontCoverPivot} position={safeCoverOffsetFront} >
-                <Cover  config={config} side="front" assetMap={assetMap} renderOrder={(config.pages?.length || 0) + 2} />
+            <group ref={frontCover} position={frontOffset}>
+                <Cover config={config} side="front" assetMap={assetMap} />
             </group>
-            <group ref={spinePivot} rotation={[0,Math.PI/2,0]} position={[-PAGE_WIDTH/2,0,0]}>
+            <group ref={spine} position={[frontOffset[0], 0, 0]}>
                 <Spine config={config} assetMap={assetMap} />
             </group>
-            <group position={[-PAGE_WIDTH/2,0,0.05]} rotation={[0,0,0]}>
-                <Pages config={config} assetMap={assetMap} currentPage={isSelected ? currentPage : 0} isBookClosed={!isSelected || bookState !== 'INTERACTIVE'} onFlipBackComplete={handleFlipBackComplete} bookState={bookState}  />
+            <group position={pageAnchor}>
+                <Pages
+                    ref={sheets}
+                    currentPage={currentPage}
+                    pageMaps={pageMaps}
+                    pageCount={config.pages.length}
+                    firstSpread={firstSpread}
+                    flyleafMaterial={flyleafMaterial}
+                    isClosing={phase === 'PAGES_CLOSING'}
+                    onFlipBackComplete={finishPagesClosing}
+                />
             </group>
         </group>
-  );
+    );
 }

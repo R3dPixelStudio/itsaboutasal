@@ -15,6 +15,7 @@ export const useBookStore = create(subscribeWithSelector((set, get) => ({
   
   // Loading & Puppet State
   isLoadedAndStarted: false,
+  isSceneReady: false,
   isPuppetDrawn: false,
   isPuppetReady: false,
   
@@ -30,7 +31,14 @@ export const useBookStore = create(subscribeWithSelector((set, get) => ({
     const newConfig = SCROLL_CONFIG[device] || SCROLL_CONFIG.desktop;
     set({ 
       deviceType: device,
-      sectionLayouts: newConfig.sections 
+      sectionLayouts: newConfig.sections,
+      ...(device === 'mobile' && {
+        selectedBookId: null,
+        currentPage: 0,
+        pageCount: 0,
+        bookState: 'SHELF',
+        pendingBook: null,
+      }),
     });
   },
 
@@ -42,7 +50,9 @@ export const useBookStore = create(subscribeWithSelector((set, get) => ({
   
   setBookState: (state) => set({ bookState: state }),
 
-  selectBook: (id, count) => {
+  selectBook: (id, printedSheetCount) => {
+    // The extra turn after the glass and printed fronts exposes the last sheet's back.
+    const count = printedSheetCount + 1;
     const { selectedBookId, bookState, closeBook } = get();
    
     // CASE A: Book already open (different one)
@@ -68,18 +78,13 @@ export const useBookStore = create(subscribeWithSelector((set, get) => ({
   setBookInteractive: () => {
     if (get().bookState === 'OPENING') {
       set({ bookState: 'INTERACTIVE' });
+      if (get().pendingBook) get().closeBook();
     }
   },
 
   closeBook: () => {
-    const { currentPage, bookState, setBookStateToClosing } = get();
-    if (bookState !== 'INTERACTIVE') return;
-
-    if (currentPage === 0) {
-      setBookStateToClosing();
-    } else {
-      set({ bookState: 'PAGES_CLOSING', currentPage: 0 });
-    }
+    if (get().bookState !== 'INTERACTIVE') return;
+    set({ bookState: 'PAGES_CLOSING', currentPage: 0 });
   },
 
   setBookStateToClosing: () => {
@@ -107,7 +112,8 @@ export const useBookStore = create(subscribeWithSelector((set, get) => ({
   },
    
   setPage: (page) => {
-    const { currentPage, pageCount, closeBook } = get();
+    const { currentPage, pageCount, closeBook, bookState } = get();
+    if (bookState !== 'INTERACTIVE') return;
     if (page < 0 || page > pageCount) {
       closeBook(); 
       return; 
@@ -117,6 +123,7 @@ export const useBookStore = create(subscribeWithSelector((set, get) => ({
     }
   },
 
+  setSceneReady: (isSceneReady) => set({ isSceneReady }),
   setLoadedAndStarted: () => set({ isLoadedAndStarted: true }),
   setPuppetDrawn: (status) => set({ isPuppetDrawn: status }),
   setPuppetReady: (status) => set({ isPuppetReady: status }),

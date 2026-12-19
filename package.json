@@ -14,6 +14,7 @@
   "dependencies": {
     "@gsap/react": "^2.1.2",
     "@lottiefiles/dotlottie-react": "^0.17.8",
+    "@lottiefiles/dotlottie-web": "0.57.0",
     "@react-three/drei": "^9.121.4",
     "@react-three/fiber": "^8.17.12",
     "@react-three/rapier": "^2.0.0",

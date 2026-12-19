@@ -3,6 +3,7 @@ import { useBookStore } from '../store';
 import { booksConfigMap } from '../Configs';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
+import clsx from 'clsx';
 
 export default function Section2UI() {
   const deviceType = useBookStore(state => state.deviceType);
@@ -117,16 +118,23 @@ export default function Section2UI() {
             </div>
         </div>
 
-        <div ref={detailsRef} className="absolute inset-0 flex flex-col justify-center px-8 md:px-16 opacity-0 pointer-events-none">
+        <div
+            ref={detailsRef}
+            className={clsx(
+                'absolute inset-x-0 top-24 bottom-8 flex flex-col overflow-y-auto px-[clamp(1.5rem,4vw,4rem)] opacity-0',
+                isBookOpen ? 'pointer-events-auto' : 'pointer-events-none',
+            )}
+            onWheel={(event) => event.stopPropagation()}
+        >
              {selectedBook && (
-                <>
+                <div className="my-auto">
                     <h2 className="text-4xl md:text-3xl font-caveat font-bold mb-4" style={{ color: selectedBook.uiColor || 'black' }}>
                         {selectedBook.title}
                     </h2>
-                    <p className="text-lg md:text-2xl text-black/80 font-caveat max-w-xs leading-relaxed">
+                    <p className="text-[clamp(1rem,3vh,1.5rem)] text-black/80 font-caveat max-w-xs leading-relaxed">
                         {selectedBook.description}
                     </p>
-                </>
+                </div>
              )}
         </div>
     </div>

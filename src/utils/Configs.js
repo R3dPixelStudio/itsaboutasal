@@ -1,5 +1,6 @@
 const BASE = import.meta.env.BASE_URL;
 const HALF_PI = Math.PI / 2;
+export const BOOKSHELF_CAMERA_X = -1.5;
 
 // MASTER CONTROLLER: Move everything together!
 // This controls the position of the ENTIRE shelf + books unit.
@@ -7,6 +8,17 @@ export const SHELF_GROUP_LAYOUTS = {
   mobile:  { position: [0, -2.5, -2], scale: 0.5 },
   tablet:  { position: [0, -1.2, 0], scale: 1 },
   desktop: { position: [-2, -5, -0.5], scale: 1.2 }, 
+};
+
+const pageMaps = (book, count) => Array.from({ length: count }, (_, index) => ({
+  pageMap: `${BASE}textures/Books/${book}/1k/${book}-page${index + 1}.jpg`,
+}));
+
+export const BOOK_PAGES = {
+  book1: pageMaps('book1', 6),
+  book2: pageMaps('book2', 8),
+  book3: pageMaps('book3', 8),
+  book4: pageMaps('book4', 7),
 };
 
 // --- 1. DEVICE ASSETS (Mobile Showcase vs Desktop Library) ---
@@ -23,14 +35,11 @@ export const booksConfigMap = {
       coverOffset:{
         front:[-0.65,0,0.07],
         back:[0,0,-0.07]},
-        coverMap: `${BASE}textures/Books/book1/2k/book1-cover-glass-text.png`,
-        firstPageMap: `${BASE}textures/Books/book1/2k/book1-line-art.png`,
-      firstPageMapFlipped: `${BASE}textures/Books/book1/2k/book1-line-art.png`, 
-      backMap: `${BASE}textures/Books/book1/2k/book1-back.jpg`,
-      spineMap: `${BASE}textures/Books/book1/2k/SpineBook1.jpg`,
-      pages: Array.from({ length: 6 }, (_, i) => ({
-        pageMap: `${BASE}textures/Books/book1/2k/book1-page${i + 1}.jpg`,
-      })),
+        coverMap: `${BASE}textures/Books/book1/1k/book1-cover-glass-text.webp`,
+        firstPageMap: `${BASE}textures/Books/book1/1k/book1-line-art.webp`,
+      backMap: `${BASE}textures/Books/book1/1k/book1-back.jpg`,
+      spineMap: `${BASE}textures/Books/book1/1k/SpineBook1.jpg`,
+      pages: BOOK_PAGES.book1,
       color: "#ffffff", 
       position: [0.4,0.6, 0],
       rotation: [0, HALF_PI - 0.7, 0],
@@ -49,15 +58,11 @@ export const booksConfigMap = {
       coverOffset:{
         front:[-0.65,0,0.07],
         back:[0,0,-0.07]},
-      coverMap: `${BASE}textures/Books/book2/2k/book2-cover.png`,
-      firstPageMap: `${BASE}textures/Books/book2/2k/book2-glass.png`,
-      firstPageMapFlipped: `${BASE}textures/Books/book2/2k/book2-glass.png`, 
-      coverTrickMap: `${BASE}textures/Books/book2/2k/book2-cover.png`,
-      backMap: `${BASE}textures/Books/book2/2k/book2-back.jpg`,
-      spineMap: `${BASE}textures/Books/book2/2k/Spine Book 2.jpg`,
-      pages: Array.from({ length: 7 }, (_, i) => ({
-        pageMap: `${BASE}textures/Books/book2/2k/book2-page${i + 1}.jpg`,
-      })),
+      coverMap: `${BASE}textures/Books/book2/1k/book2-cover.webp`,
+      firstPageMap: `${BASE}textures/Books/book2/1k/book2-glass.webp`,
+      backMap: `${BASE}textures/Books/book2/1k/book2-back.jpg`,
+      spineMap: `${BASE}textures/Books/book2/1k/Spine Book 2.jpg`,
+      pages: BOOK_PAGES.book2,
       color: "#ffffff",
       position: [0.9,0.6, 0],
       rotation: [0, HALF_PI -0.7, 0],
@@ -76,15 +81,11 @@ export const booksConfigMap = {
       coverOffset:{
         front:[-0.65,0,0.07],
         back:[0,0,-0.07]},
-      coverMap: `${BASE}textures/Books/book3/2k/book3-cover.png`,  
-      firstPageMap: `${BASE}textures/Books/book3/2k/book3-lineart.png`,
-      firstPageMapFlipped: `${BASE}textures/Books/book3/2k/book3-lineart.png`, 
-      coverTrickMap: `${BASE}textures/Books/book3/2k/book3-cover.png`,
-      backMap: `${BASE}textures/Books/book3/2k/book3-back.jpg`,
-      spineMap: `${BASE}textures/Books/book3/2k/Spine Book 3.jpg`,
-      pages: Array.from({ length: 8 }, (_, i) => ({
-        pageMap: `${BASE}textures/Books/book3/2k/book3-page${i + 1}.jpg`,
-      })),
+      coverMap: `${BASE}textures/Books/book3/1k/book3-cover.webp`,
+      firstPageMap: `${BASE}textures/Books/book3/1k/book3-lineart.webp`,
+      backMap: `${BASE}textures/Books/book3/1k/book3-back.jpg`,
+      spineMap: `${BASE}textures/Books/book3/1k/Spine Book 3.jpg`,
+      pages: BOOK_PAGES.book3,
       color: "#ffffff", 
       position: [1.4,0.6, 0],
       rotation: [0, HALF_PI - 0.7, 0],
@@ -102,14 +103,11 @@ export const booksConfigMap = {
       coverOffset:{
         front:[-0.65,0,0.07],
         back:[0,0,-0.07]},
-      coverMap: `${BASE}textures/Books/book4/2k/book4-cover.png`,
-      firstPageMap: `${BASE}textures/Books/book4/2k/book4-lineart.png`, 
-      firstPageMapFlipped: `${BASE}textures/Books/book4/2k/book4-lineart.png`,
-      backMap: `${BASE}textures/Books/book4/2k/book4-back.jpg`,
-      spineMap: `${BASE}textures/Books/book4/2k/Spine Book 4.jpg`,
-      pages: Array.from({ length: 5 }, (_, i) => ({
-        pageMap: `${BASE}textures/Books/book4/2k/book4-page${i + 1}.jpg`,
-      })),
+      coverMap: `${BASE}textures/Books/book4/1k/book4-cover.webp`,
+      firstPageMap: `${BASE}textures/Books/book4/1k/book4-lineart.webp`,
+      backMap: `${BASE}textures/Books/book4/1k/book4-back.jpg`,
+      spineMap: `${BASE}textures/Books/book4/1k/Spine Book 4.jpg`,
+      pages: BOOK_PAGES.book4,
       color: "#ffffff", 
       position: [1.9,0.6, 0],
       rotation: [0, HALF_PI - 0.75, 0],
@@ -129,14 +127,11 @@ export const booksConfigMap = {
       coverOffset:{
         front:[-0.65,0,0.07],
         back:[0,0,-0.07]},
-      coverMap: `${BASE}textures/Books/book1/2k/book1-cover-glass-text.png`,
-      firstPageMap: `${BASE}textures/Books/book1/2k/book1-line-art.png`,
-      firstPageMapFlipped: `${BASE}textures/Books/book1/2k/book1-line-art.png`, 
-      backMap: `${BASE}textures/Books/book1/2k/book1-back.jpg`,
-      spineMap: `${BASE}textures/Books/book1/2k/SpineBook1.jpg`,
-      pages: Array.from({ length: 6 }, (_, i) => ({
-        pageMap: `${BASE}textures/Books/book1/2k/book1-page${i + 1}.jpg`,
-      })),
+      coverMap: `${BASE}textures/Books/book1/1k/book1-cover-glass-text.webp`,
+      firstPageMap: `${BASE}textures/Books/book1/1k/book1-line-art.webp`,
+      backMap: `${BASE}textures/Books/book1/1k/book1-back.jpg`,
+      spineMap: `${BASE}textures/Books/book1/1k/SpineBook1.jpg`,
+      pages: BOOK_PAGES.book1,
       color: "#ffffff", 
       position: [0.4,0.6, 0],
       rotation: [0, HALF_PI - 0.7, 0],
@@ -155,15 +150,11 @@ export const booksConfigMap = {
       coverOffset:{
         front:[-0.65,0,0.07],
         back:[0,0,-0.07]},
-      coverMap: `${BASE}textures/Books/book2/2k/book2-cover.png`,
-      firstPageMap: `${BASE}textures/Books/book2/2k/book2-glass.png`,
-      firstPageMapFlipped: `${BASE}textures/Books/book2/2k/book2-glass.png`, 
-      coverTrickMap: `${BASE}textures/Books/book2/2k/book2-cover.png`,
-      backMap: `${BASE}textures/Books/book2/2k/book2-back.jpg`,
-      spineMap: `${BASE}textures/Books/book2/2k/Spine Book 2.jpg`,
-      pages: Array.from({ length: 7 }, (_, i) => ({
-        pageMap: `${BASE}textures/Books/book2/2k/book2-page${i + 1}.jpg`,
-      })),
+      coverMap: `${BASE}textures/Books/book2/1k/book2-cover.webp`,
+      firstPageMap: `${BASE}textures/Books/book2/1k/book2-glass.webp`,
+      backMap: `${BASE}textures/Books/book2/1k/book2-back.jpg`,
+      spineMap: `${BASE}textures/Books/book2/1k/Spine Book 2.jpg`,
+      pages: BOOK_PAGES.book2,
       color: "#ffffff",
       position: [0.9,0.6, 0],
       rotation: [0, HALF_PI -0.7, 0],
@@ -182,15 +173,11 @@ export const booksConfigMap = {
       coverOffset:{
         front:[-0.65,0,0.07],
         back:[0,0,-0.07]},
-      coverMap: `${BASE}textures/Books/book3/2k/book3-cover.png`,  
-      firstPageMap: `${BASE}textures/Books/book3/2k/book3-lineart.png`,
-      firstPageMapFlipped: `${BASE}textures/Books/book3/2k/book3-lineart.png`, 
-      coverTrickMap: `${BASE}textures/Books/book3/2k/book3-cover.png`,
-      backMap: `${BASE}textures/Books/book3/2k/book3-back.jpg`,
-      spineMap: `${BASE}textures/Books/book3/2k/Spine Book 3.jpg`,
-      pages: Array.from({ length: 8 }, (_, i) => ({
-        pageMap: `${BASE}textures/Books/book3/2k/book3-page${i + 1}.jpg`,
-      })),
+      coverMap: `${BASE}textures/Books/book3/1k/book3-cover.webp`,
+      firstPageMap: `${BASE}textures/Books/book3/1k/book3-lineart.webp`,
+      backMap: `${BASE}textures/Books/book3/1k/book3-back.jpg`,
+      spineMap: `${BASE}textures/Books/book3/1k/Spine Book 3.jpg`,
+      pages: BOOK_PAGES.book3,
       color: "#ffffff", 
       position: [1.4,0.6, 0],
       rotation: [0, HALF_PI - 0.7, 0],
@@ -208,14 +195,11 @@ export const booksConfigMap = {
       coverOffset:{
         front:[-0.65,0,0.07],
         back:[0,0,-0.07]},
-      coverMap: `${BASE}textures/Books/book4/2k/book4-cover.png`,
-      firstPageMap: `${BASE}textures/Books/book4/2k/book4-lineart.png`, 
-      firstPageMapFlipped: `${BASE}textures/Books/book4/2k/book4-lineart.png`,
-      backMap: `${BASE}textures/Books/book4/2k/book4-back.jpg`,
-      spineMap: `${BASE}textures/Books/book4/2k/Spine Book 4.jpg`,
-      pages: Array.from({ length: 5 }, (_, i) => ({
-        pageMap: `${BASE}textures/Books/book4/2k/book4-page${i + 1}.jpg`,
-      })),
+      coverMap: `${BASE}textures/Books/book4/1k/book4-cover.webp`,
+      firstPageMap: `${BASE}textures/Books/book4/1k/book4-lineart.webp`,
+      backMap: `${BASE}textures/Books/book4/1k/book4-back.jpg`,
+      spineMap: `${BASE}textures/Books/book4/1k/Spine Book 4.jpg`,
+      pages: BOOK_PAGES.book4,
       color: "#ffffff", 
       position: [1.9,0.6, 0],
       rotation: [0, HALF_PI - 0.75, 0],
@@ -264,27 +248,6 @@ export const SVG_DRAW_GROUPS = [
     lottieUrl: `${BASE}main-asal-walk.lottie` 
   },
 ];
-
-export const HTML_PUPPET_LAYOUTS = {
-  mobile: {
-    
-    scale: 0.11,
-    offsetY: 0,
-    offsetX: 0
-  },
-  tablet: {
-    
-    scale: 0.08,   
-    offsetY: -0.1,     
-    offsetX: 0      
-  },
-  desktop: {
-    
-    scale: 0.08,   
-    offsetY: -0.1,     
-    offsetX: 0      
-  }
-};
 
 export const SECTION_3_ASSETS = {
   indesignLayoutSvg: `${BASE}svg/Asset 2cv.svg`,
@@ -379,13 +342,6 @@ export const BG_LAYOUTS = {
   mobile: { position: [0, 0, 0], scale: [5, 5, 1], map: `${BASE}textures/bg/1k/painted_plaster_wall_diff_1k.jpg`, normalMap: `${BASE}textures/bg/1k/painted_plaster_wall_nor_gl_1k.jpg`, roughnessMap: `${BASE}textures/bg/1k/painted_plaster_wall_rough_1k.jpg` },
   tablet: { position: [0,0, -1.4], scale: [20, 20,1], map: `${BASE}textures/bg/painted_plaster_wall_diff_2k.jpg`, normalMap: `${BASE}textures/bg/1k/painted_plaster_wall_nor_gl_1k.jpg`, roughnessMap: `${BASE}textures/bg/painted_plaster_wall_rough_2k.png` },
   desktop: { position: [0,0, -1.4], scale: [20, 20,1], map: `${BASE}textures/bg/painted_plaster_wall_diff_2k.jpg`, normalMap: `${BASE}textures/bg/1k/painted_plaster_wall_nor_gl_1k.jpg`, roughnessMap: `${BASE}textures/bg/painted_plaster_wall_rough_2k.png` },
-};
-
-// --- Device-specific targets for open book animation ---
-export const BOOK_TARGETS = {
-mobile: { position: [0.6, 0.45, 1.2], rotation: [0, 0, 0] },
-tablet: { position: [1.85, 0.15, 2.1], rotation: [0, 0, 0] },
-desktop: { position: [1.85, 0.15, 2.1], rotation: [0, 0, 0] },
 };
 
 // --- Device-specific layouts for the interactive UI ---

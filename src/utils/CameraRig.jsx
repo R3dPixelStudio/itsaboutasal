@@ -1,9 +1,10 @@
 // src/utils/CameraRig.jsx
 import { useThree } from '@react-three/fiber';
-import { useGSAP } from '@gsap/react'; // Make sure to install/import this
+import { useLayoutEffect } from 'react';
 import gsap from 'gsap';
 import { useBookStore } from './store';
 import { useShallow } from 'zustand/react/shallow';
+import { BOOKSHELF_CAMERA_X } from './Configs.js';
 
 export function CameraRig() {
   const { camera } = useThree();
@@ -17,11 +18,11 @@ export function CameraRig() {
     }))
   );
 
-  useGSAP(() => {
+  useLayoutEffect(() => {
     // Mobile Check - Keep it simple
     if (deviceType === 'mobile') {
-      gsap.to(camera.position, { x: 0, duration: 0.5, overwrite: true });
-      return;
+      const pan = gsap.to(camera.position, { x: 0, duration: 0.5, overwrite: true });
+      return () => pan.kill();
     }
 
     let targetX = 0;
@@ -35,7 +36,7 @@ export function CameraRig() {
       if (exitMode && (exitMode.includes('UP') || exitMode.includes('DOWN'))) {
         targetX = 0;
       } else {
-        targetX = -1.5; // Pan Left to show shelf
+        targetX = BOOKSHELF_CAMERA_X;
       }
     } 
     else if (currentSection === 2) { // Section 3 (Contact)
@@ -46,14 +47,15 @@ export function CameraRig() {
     // --- EXECUTE ANIMATION ---
     // overwrite: true is the key to fixing "Teleporting". 
     // It kills any active animation on camera.position and starts fresh from current spot.
-    gsap.to(camera.position, {
+    const pan = gsap.to(camera.position, {
       x: targetX,
       duration: 1.5, // Nice and slow cinematic pan
       ease: "power2.inOut",
       overwrite: true 
     });
+    return () => pan.kill();
 
-  }, [currentSection, exitMode, deviceType]); // Rerun whenever these change
+  }, [camera, currentSection, exitMode, deviceType]);
 
   return null;
 }

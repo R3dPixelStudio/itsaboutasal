@@ -34,25 +34,20 @@ export default function MeshlinePath({
   const material = useMemo(() => new MeshLineMaterial({
         color: 'black', lineWidth: 0.012, transparent: true,
         dashArray: 1, dashOffset: 0, dashRatio: 1, depthTest: false,
-        onBeforeCompile: (shader) => {
-          shader.uniforms.time = { value: 0 };
-          shader.vertexShader = `uniform float time; varying vec3 vPosition; ${shader.vertexShader}`
-            .replace(`void main() {`, `void main() { vec3 pos = position; pos.y += sin(time + position.x * 10.0) * 0.02; vPosition = pos;`);
-          material.userData.shader = shader;
-        },
       }), []);
 
   useEffect(() => { return () => { geometry.dispose(); material.dispose(); }; }, [geometry, material]);
 
-  useFrame((state, delta) => {
-    if (!meshRef.current) return;
+  useFrame((_, delta) => {
+    if (!meshRef.current || hasCompleted.current || (!forceComplete && !isActive)) return;
     const mat = meshRef.current.material;
     const speed = 1.5; 
 
     if (forceComplete) {
        if (mat.dashRatio !== 0) mat.dashRatio = 0;
-       if (!hasCompleted.current) { hasCompleted.current = true; if (onComplete) onComplete(); }
-    } else if (isActive && !hasCompleted.current) {
+       hasCompleted.current = true;
+       onComplete?.();
+    } else {
       if (progress.current > 0) {
         progress.current -= speed * delta;
         mat.dashRatio = Math.max(0, progress.current);
@@ -62,9 +57,6 @@ export default function MeshlinePath({
       }
     }
 
-    if (mat.userData.shader) {
-      mat.userData.shader.uniforms.time.value += delta * 2.0; 
-    }
   });
 
   if (points.length === 0) return null;
@@ -72,7 +64,7 @@ export default function MeshlinePath({
   return (
     <mesh 
       ref={meshRef} 
-      // CRITICAL: Disables raycasting on thousands of lines to save 100+ FPS on Intel GPUs
+      // CRITICAL: Disables raycasting on thousands of lines to save 100+ FPS on low-end GPUs
       raycast={() => null} 
     >
       <primitive object={geometry} attach="geometry" />

@@ -60,6 +60,7 @@ export default function InteractiveUI() {
 
       {/* Close Button: Positioned absolutely in the top-right corner. */}
       <button
+        aria-label="Close book"
         onClick={closeBook}
         style={closeButtonStyle}
         className="absolute top-19 lg:top-25 right-4 lg:right-10 z-20" // Use top and right for positioning
