@@ -218,6 +218,8 @@ const Pages = forwardRef(function Pages({
         },
     }), [syncLeaves]);
 
+    useLayoutEffect(syncLeaves, [syncLeaves, pageMaps]);
+
     useLayoutEffect(() => {
         syncLeaves();
         const opening = [];
@@ -248,7 +250,7 @@ const Pages = forwardRef(function Pages({
         addTurns(returning, 0);
 
         return () => timeline.kill();
-    }, [currentPage, pageMaps, poses, isClosing, onFlipBackComplete, syncLeaves]);
+    }, [currentPage, poses, isClosing, onFlipBackComplete, syncLeaves]);
 
     return (
         <>

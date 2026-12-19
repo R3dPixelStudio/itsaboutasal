@@ -8,7 +8,6 @@ const Loader = ({ onEnter }) => {
   const { progress } = useProgress();
   const isSceneReady = useBookStore((state) => state.isSceneReady);
   const [displayProgress, setDisplayProgress] = useState(0);
-  const [isReady, setIsReady] = useState(false);
   const [isFading, setIsFading] = useState(false);
 
   // Smooth Progress
@@ -21,25 +20,15 @@ const Loader = ({ onEnter }) => {
     }
   }, [progress, displayProgress]);
 
-  // Ready State
+  const canEnter = isSceneReady;
+
   useEffect(() => {
-    if (isSceneReady && displayProgress === 100) {
-      const t = setTimeout(() => setIsReady(true), 500);
-      return () => clearTimeout(t);
-    }
-  }, [displayProgress, isSceneReady]);
-
-  const canEnter = isSceneReady && isReady;
-
-  const handleClick = () => {
-    setIsFading(true);
-    // Notify Home.jsx to enable scrolling after fade out
-    setTimeout(() => {
-        if(onEnter) onEnter(); 
-    }, 1000); 
-  };
-
-  if (isFading && Date.now() > 999999999) return null; // Theoretical cleanup
+    if (!isFading) return;
+    const timer = setTimeout(onEnter, 250);
+    return () => clearTimeout(timer);
+  }, [isFading, onEnter]);
+  const handleClick = () => setIsFading(true);
+  if (isFading) return null;
 
   return (
     <div

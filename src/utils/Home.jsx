@@ -1,5 +1,5 @@
-import { Suspense, useMemo, memo, useEffect, useLayoutEffect, useRef } from 'react';
-import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
+import { Suspense, useMemo, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Canvas, useFrame, useLoader } from '@react-three/fiber';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader';
 import { ScrollControls, Scroll, useScroll, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
@@ -11,7 +11,7 @@ import { collectAssetPaths } from '../assetCollector.js';
 
 // Components
 import Header from './Header.jsx';
-import { LAMP_LAYOUTS, BG_LAYOUTS, BOOKSHELF_CAMERA_X } from './Configs.js';
+import { LAMP_LAYOUTS, BG_LAYOUTS } from './Configs.js';
 import { CameraRig } from './CameraRig.jsx';
 import ScrollHandler from './ScrollHandler.jsx';
 import MyWorksFinal from './section2/MyWorksFinal.jsx';
@@ -25,7 +25,21 @@ const ConcreteBackground = memo(({ assetMap, device }) => {
   const bgConfig = BG_LAYOUTS[device] || BG_LAYOUTS.desktop; 
   const map = assetMap?.get(bgConfig?.map);
   const normalMap = assetMap?.get(bgConfig?.normalMap);
-  const roughnessMap = assetMap?.get(bgConfig?.roughnessMap);
+  // The full-resolution wall stays in place. Its gloss can arrive independently.
+  const [detail, setDetail] = useState(null);
+  const roughnessMap = device === 'mobile' ? assetMap.get(bgConfig.roughnessMap) : detail;
+  useEffect(() => {
+    if (device === 'mobile') return;
+    let active = true;
+    const texture = new THREE.TextureLoader().load(bgConfig.roughnessMap, loaded => {
+      if (active) setDetail(loaded);
+    });
+    return () => {
+      active = false;
+      texture.dispose();
+      setDetail(null);
+    };
+  }, [device, bgConfig.roughnessMap]);
 
   const position = bgConfig?.position || [0, 0, -1.4];
   const scale = bgConfig?.scale || [20, 20, 1];
@@ -36,7 +50,7 @@ const ConcreteBackground = memo(({ assetMap, device }) => {
     <mesh position={position} scale={scale} receiveShadow>
       <planeGeometry args={[1, 1]} />
       <meshStandardMaterial 
-        map={map} normalMap={normalMap} roughnessMap={roughnessMap} 
+        key={roughnessMap ? 'detailed' : 'base'} map={map} normalMap={normalMap} roughnessMap={roughnessMap}
         roughness={0.8} envMapIntensity={0.5} color="#ffffff" 
       />
     </mesh>
@@ -44,46 +58,16 @@ const ConcreteBackground = memo(({ assetMap, device }) => {
 });
 ConcreteBackground.displayName = "ConcreteBackground";
 
-function warmShelf({ gl, scene, camera, viewport }, intro, works) {
-  const scrollGroup = works.parent;
-  const { x } = camera.position;
-  const { y } = scrollGroup.position;
-  const wasIntroVisible = intro.visible;
-  const wasShelfVisible = works.visible;
-
-  try {
-    scrollGroup.position.y = viewport.height;
-    camera.position.x = BOOKSHELF_CAMERA_X;
-    works.visible = true;
-    // The shelf enters while the lamp is active and stays visible after it leaves.
-    // Rendering both states prepares the actual glass pass as well as the shaders.
-    gl.render(scene, camera);
-    intro.visible = false;
-    gl.render(scene, camera);
-  } finally {
-    scrollGroup.position.y = y;
-    camera.position.x = x;
-    intro.visible = wasIntroVisible;
-    works.visible = wasShelfVisible;
-    gl.render(scene, camera);
-  }
-}
-
 function ScrollScenes({ assetMap, device }) {
   const intro = useRef();
   const works = useRef();
   const scroll = useScroll();
-  const getScene = useThree((state) => state.get);
-  const shelfWarmed = useRef(false);
+  const started = useBookStore(state => state.isLoadedAndStarted);
   const setSceneReady = useBookStore((state) => state.setSceneReady);
   useLayoutEffect(() => {
-    if (works.current && !shelfWarmed.current && !useBookStore.getState().isLoadedAndStarted) {
-      warmShelf(getScene(), intro.current, works.current);
-      shelfWarmed.current = true;
-    }
     setSceneReady(true);
     return () => setSceneReady(false);
-  }, [device, getScene, setSceneReady]);
+  }, [device, setSceneReady]);
 
   const boardLayouts = LAMP_LAYOUTS[device] || LAMP_LAYOUTS.desktop;
 
@@ -100,7 +84,7 @@ function ScrollScenes({ assetMap, device }) {
       </group>
       {device !== 'mobile' && (
         <group ref={works} visible={false}>
-          <MyWorksFinal assetMap={assetMap} />
+          {started && <MyWorksFinal key={device} device={device} />}
         </group>
       )}
     </Scroll>
@@ -130,6 +114,8 @@ const SceneLoader = memo(({ device }) => {
 
   const { texturePaths, svgPaths } = useMemo(() => collectAssetPaths(device), [device]);
 
+  // Start SVG requests in parallel with textures instead of after the first suspension.
+  useLoader.preload(SVGLoader, svgPaths);
   const textures = useTexture(texturePaths);
   const svgs = useLoader(SVGLoader, svgPaths);
 

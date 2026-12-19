@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
 import { useShallow } from 'zustand/react/shallow';
 import gsap from 'gsap';
@@ -27,7 +27,7 @@ export default function Book({ config, assetMap, shelfLayout }) {
     const spine = useRef();
     const flight = useRef({ progress: 0 });
     const readingPose = useRef(null);
-    const [flightFinished, setFlightFinished] = useState(false);
+
 
     const { camera, size, viewportHeight } = useThree(useShallow((state) => ({
         camera: state.camera,
@@ -46,7 +46,7 @@ export default function Book({ config, assetMap, shelfLayout }) {
     const lineArt = assetMap.get(config.firstPageMap);
     const flyleafMaterial = useMemo(() => createFlyleafMaterial(lineArt), [lineArt]);
     useEffect(() => () => flyleafMaterial.dispose(), [flyleafMaterial]);
-    const pageMaps = useBookPageTextures(config.pages, isSelected, firstSpread);
+    const pageMaps = useBookPageTextures(config.pages, isSelected, firstSpread, currentPage, lineArt);
     const [shelfX, shelfY, shelfZ] = config.position;
     const [shelfRX, shelfRY, shelfRZ] = config.rotation;
     const { pullZ } = config.motion;
@@ -114,7 +114,10 @@ export default function Book({ config, assetMap, shelfLayout }) {
         const timeline = gsap.timeline({
             onUpdate: applyFlight,
             onComplete: () => {
-                if (opening) setFlightFinished(true);
+                if (opening) {
+                    const store = useBookStore.getState();
+                    if (store.selectedBookId === config.id) store.setBookInteractive();
+                }
                 else if (useBookStore.getState().selectedBookId === config.id) {
                     useBookStore.getState().resetBookSelection();
                 }
@@ -122,7 +125,7 @@ export default function Book({ config, assetMap, shelfLayout }) {
         });
 
         if (opening) {
-            setFlightFinished(false);
+
             timeline.to(flight.current, { progress: 1, duration: 1.02, ease: 'power2.inOut' });
             timeline.to(cover.rotation, { y: -Math.PI, duration: 0.79, ease: 'sine.inOut' });
             timeline.to(cover.position, { z: -0.035, duration: 0.79, ease: 'sine.inOut' }, '<');
@@ -136,13 +139,6 @@ export default function Book({ config, assetMap, shelfLayout }) {
 
         return () => timeline.kill();
     }, [phase, applyFlight, config.id, frontOffset]);
-
-    useEffect(() => {
-        const store = useBookStore.getState();
-        if (phase === 'OPENING' && flightFinished && pageMaps && store.selectedBookId === config.id) {
-            store.setBookInteractive();
-        }
-    }, [phase, flightFinished, pageMaps, config.id]);
 
     const finishPagesClosing = useCallback(() => {
         const store = useBookStore.getState();

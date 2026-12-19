@@ -4,7 +4,7 @@ import { usePagination } from '../usePagination';
 import { IoChevronBack, IoChevronForward, IoCloseOutline } from "react-icons/io5";
 import clsx from 'clsx'; 
 // This helper component can stay the same
-const Button = ({ children, onClick, isActive, isDisabled, isDots, isNav }) => {
+const Button = ({ children, onClick, isActive, isDisabled, isDots, isNav, label }) => {
   if (isDots) return <span className="w-10 h-10 flex items-center justify-center text-white/50">...</span>;
 
   const numberButtonStyle = {
@@ -16,6 +16,8 @@ const Button = ({ children, onClick, isActive, isDisabled, isDots, isNav }) => {
 
   return (
     <button
+      aria-label={label}
+      aria-current={isActive ? 'page' : undefined}
       onClick={onClick}
       disabled={isDisabled}
       style={!isNav && !isDots ? numberButtonStyle : {}}
@@ -31,7 +33,7 @@ const Button = ({ children, onClick, isActive, isDisabled, isDots, isNav }) => {
 
 
 export default function InteractiveUI() {
-  const { currentPage, pageCount, setPage, closeBook } = useBookStore();
+  const { currentPage, pageCount, setPage, closeBook, artworkNotice: notice } = useBookStore();
   const paginationRange = usePagination({ currentPage, pageCount, siblingCount: 1 });
 
   const onNext = () => setPage(currentPage + 1);
@@ -52,13 +54,13 @@ export default function InteractiveUI() {
       className={clsx(
         "absolute top-0 right-0 h-full", // Align to right
         "w-[80%] md:w-[66%]", // Fill the REMAINING width (100 - 20 = 80, 100 - 33 = 66)
-        "cursor-wait"
+        "cursor-default"
       )}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
 
-      {/* Close Button: Positioned absolutely in the top-right corner. */}
+      {notice && <span role="status" className="absolute top-24 left-1/2 -translate-x-1/2 rounded bg-white/90 px-3 py-1 text-black pointer-events-none">{notice}</span>}
       <button
         aria-label="Close book"
         onClick={closeBook}
@@ -76,7 +78,7 @@ export default function InteractiveUI() {
       <div className="absolute bottom-8 left-0 right-0 flex justify-center z-20">
         {/* This inner div now correctly holds and centers the buttons */}
         <div className="flex items-center">
-            <Button onClick={onPrevious} isDisabled={currentPage === 0} isNav>
+            <Button label="Previous page" onClick={onPrevious} isDisabled={currentPage === 0} isNav>
               <IoChevronBack />
             </Button>
             {paginationRange.map((pageNumber, index) => (
@@ -89,7 +91,7 @@ export default function InteractiveUI() {
                 {pageNumber === 0 ? 'C' : pageNumber}
               </Button>
             ))}
-            <Button onClick={onNext} isNav>
+            <Button label="Next page" onClick={onNext} isNav>
               <IoChevronForward />
             </Button>
         </div>
